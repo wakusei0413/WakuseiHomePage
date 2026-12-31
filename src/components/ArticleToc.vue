@@ -12,6 +12,7 @@ import {
 } from '../lib/toc';
 import Icon from './Icon.vue';
 import { ARTICLE_START_THRESHOLD } from '../lib/article-scroll';
+import { getPageScroller, onPageScroll } from '../lib/page-scroller';
 
 interface FlatEntry {
     item: TocItem;
@@ -204,8 +205,7 @@ function updateActiveMarker() {
 }
 
 function resolveArticleElements() {
-    const scroller = document.getElementById('pageScroller') ?? document.querySelector('.page-scroller');
-    scrollerElement = scroller instanceof HTMLElement ? scroller : null;
+    scrollerElement = getPageScroller();
     const body = document.querySelector('.post-body');
     bodyElement = body instanceof HTMLElement ? body : null;
     const footer = document.querySelector('.page-footer');
@@ -267,17 +267,15 @@ function scan() {
 
 function updateLayout() {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
-    const scroller =
-        scrollerElement ?? document.getElementById('pageScroller') ?? document.querySelector('.page-scroller');
     const post = document.querySelector('.post-container');
-    if (!(scroller instanceof HTMLElement) || !post) {
+    if (!post) {
         panelFits.value = false;
         document.documentElement.style.removeProperty('--toc-panel-left');
         document.documentElement.style.removeProperty('--toc-panel-width');
         return;
     }
     const postRight = post.getBoundingClientRect().right;
-    const rightGap = scroller.getBoundingClientRect().right - postRight;
+    const rightGap = document.documentElement.clientWidth - postRight;
     // The side panel anchors just right of the article and grows into the empty
     // right gutter (up to a cap), so wider viewports get a wider, easier-to-read
     // TOC instead of leaving the right space unused.
@@ -333,7 +331,6 @@ function updateScrollState() {
         panelNearFooter.value = false;
         return;
     }
-    const sRect = scroller.getBoundingClientRect();
     const bRect = body.getBoundingClientRect();
     // The body occupies the main viewport once the article header has scrolled off
     // the top (rect.top at/above the viewport) but the body hasn't fully scrolled
@@ -348,8 +345,8 @@ function updateScrollState() {
         panelNearFooter.value = false;
         return;
     }
-    const footerTop = footer.getBoundingClientRect().top - sRect.top;
-    const scrollerHeight = sRect.height;
+    const footerTop = footer.getBoundingClientRect().top;
+    const scrollerHeight = scroller.clientHeight;
     const halfHeight = lastPanelHeight ? lastPanelHeight / 2 : (scrollerHeight - 180) / 2;
     // The fixed panel is vertically centered in the scroller viewport, so its
     // bottom edge is the viewport midline plus half its height.
@@ -385,18 +382,11 @@ function onResize() {
 function attachScrollListener() {
     scrollCleanup?.();
     scrollCleanup = null;
-    const scroller =
-        scrollerElement ?? document.getElementById('pageScroller') ?? document.querySelector('.page-scroller');
-    if (!(scroller instanceof HTMLElement)) return;
-    const handleScroll = scheduleScrollStateUpdate;
-    scroller.addEventListener('scroll', handleScroll, { passive: true });
-    if (scroller.scrollTop > 0) scheduleScrollStateUpdate();
-    scrollCleanup = () => scroller.removeEventListener('scroll', handleScroll);
+    scrollCleanup = onPageScroll(scheduleScrollStateUpdate);
+    if (getPageScroller().scrollTop > 0) scheduleScrollStateUpdate();
 }
 
 function startObservers() {
-    const scroller = document.getElementById('pageScroller') ?? document.querySelector('.page-scroller');
-    if (!(scroller instanceof HTMLElement)) return;
     if (headingElements.length) {
         headingObserver = new IntersectionObserver(
             (entries) => {
@@ -406,7 +396,7 @@ function startObservers() {
                 });
                 updateActiveFromVisible();
             },
-            { root: scroller, rootMargin: `-${TOC_TOP_OFFSET}px 0px -55% 0px`, threshold: 0 }
+            { rootMargin: `-${TOC_TOP_OFFSET}px 0px -55% 0px`, threshold: 0 }
         );
         headingElements.forEach((h) => headingObserver?.observe(h));
     }
@@ -457,7 +447,8 @@ function handleLinkClick(e: MouseEvent, id: string) {
     const anchor = e.currentTarget as HTMLAnchorElement | null;
     if (anchor && !shouldEnhanceAnchorClick(e, anchor)) return;
     e.preventDefault();
-    history.replaceState(null, '', `#${id}`);
+    // Keep ClientRouter's state: an entry without it is ignored on back/forward.
+    history.replaceState(history.state, '', `#${id}`);
     // Close the drawer after navigation; the fixed side panel stays open.
     if (!showFixedPanel.value) collapse();
     scrollToHeading(id);

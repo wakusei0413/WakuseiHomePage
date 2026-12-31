@@ -1,6 +1,6 @@
 {
     "name": "wakusei-homepage",
-    "version": "2.1.1",
+    "version": "2.1.2",
     "private": true,
     "description": "Wakusei 个人主页 - Astro + Vue static site",
     "engines": {
@@ -54,5 +54,11 @@
         "twikoo": "^2.0.12",
         "vue": "^3.5.43",
         "vue-virtual-scroller": "^3.0.5"
+    },
+    "overrides": {
+        "svgo": {
+            "css-select": "^7.0.0",
+            "css-what": "^8.1.0"
+        }
     }
 }

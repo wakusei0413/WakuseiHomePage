@@ -4,6 +4,7 @@ import { useI18n } from '../composables/useI18n';
 import { usePageMeta } from '../composables/usePageMeta';
 import { filterArchiveGroups, type ArchiveGroups } from '../lib/archive';
 import { resolveLocalizedPath } from '../lib/i18n-routing';
+import { getPageScroller } from '../lib/page-scroller';
 import { estimateReadingTime, type TaxonomyTermSummary } from '../lib/post-model';
 
 const props = defineProps<{
@@ -149,17 +150,10 @@ function scrollToYear(year: number) {
     const el = document.getElementById(`year-${year}`);
     if (!el) return;
 
-    const scroller = document.getElementById('pageScroller') ?? document.querySelector('.page-scroller');
+    const scroller = getPageScroller();
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
-    if (scroller) {
-        const elRect = el.getBoundingClientRect();
-        const scrollerRect = scroller.getBoundingClientRect();
-        scroller.scrollTo({ top: scroller.scrollTop + elRect.top - scrollerRect.top - 112, behavior });
-        return;
-    }
-
-    el.scrollIntoView({ behavior, block: 'start' });
+    scroller.scrollTo({ top: scroller.scrollTop + el.getBoundingClientRect().top - 112, behavior });
 }
 
 let isMounted = false;
@@ -180,7 +174,6 @@ async function setupYearObserver() {
 
     if (yearElements.length <= 1) return;
 
-    const scroller = document.getElementById('pageScroller') ?? document.querySelector('.page-scroller');
     yearObserver = new IntersectionObserver(
         (entries) => {
             const visible = entries
@@ -192,7 +185,6 @@ async function setupYearObserver() {
             if (!Number.isNaN(year)) activeYear.value = year;
         },
         {
-            root: scroller instanceof Element ? scroller : null,
             rootMargin: '-18% 0px -62% 0px',
             threshold: 0
         }
@@ -219,7 +211,6 @@ function setupScrollAnimations() {
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const scroller = document.getElementById('pageScroller') ?? document.querySelector('.page-scroller');
     const posts = archivesRoot.value?.querySelectorAll<HTMLElement>('.archives-post') ?? [];
 
     scrollAnimObserver = new IntersectionObserver(
@@ -234,7 +225,6 @@ function setupScrollAnimations() {
             });
         },
         {
-            root: scroller instanceof Element ? scroller : null,
             rootMargin: '0px 0px -10% 0px',
             threshold: 0.1
         }

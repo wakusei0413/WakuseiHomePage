@@ -77,10 +77,9 @@ describe('lite mode wiring', () => {
         expect(css).toContain("html[data-perf='lite'] .hero-marquee__track");
     });
 
-    it('is honoured by the wallpaper, hero, marquee and inertial scroll', () => {
+    it('is honoured by the wallpaper, hero and marquee', () => {
         expect(readSource('src/components/SiteShell.vue')).toContain('{ lite: liteMode }');
         expect(readSource('src/components/HeroWidgetMarquee.vue')).toContain('mediaQuery.matches || liteMode');
-        expect(readSource('src/scripts/inertial-scroll.ts')).toContain('if (isLiteMode()) return;');
     });
 });
 
@@ -93,8 +92,16 @@ describe('payload on slow networks', () => {
         expect(headers).not.toMatch(/fonts\.(googleapis|gstatic)/);
         // The original typefaces, self-hosted instead of fetched from Google.
         expect(layout).toContain("import '@fontsource-variable/inter';");
-        expect(layout).toContain("import '@fontsource/noto-sans-sc/400.css';");
-        expect(layout).toContain("import '@fontsource/noto-serif-sc/400.css';");
+        const notoFonts = readSource('src/styles/noto-fonts.css');
+        expect(notoFonts).toContain("@import '@fontsource/noto-sans-sc/400.css';");
+        expect(notoFonts).toContain("@import '@fontsource/noto-serif-sc/400.css';");
+    });
+
+    it('never blocks first paint on the Noto @font-face rules', () => {
+        const layout = readSource('src/layouts/BaseLayout.astro');
+        expect(layout).not.toContain("import '@fontsource/noto");
+        expect(layout).toContain("from '../styles/noto-fonts.css?url'");
+        expect(layout).toMatch(/href=\{notoFontsHref\} media="print" onload=/);
     });
 
     it('keeps the original font stacks and only drops web fonts in lite mode', () => {

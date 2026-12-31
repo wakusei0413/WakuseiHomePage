@@ -6,6 +6,7 @@ import type { Locale } from '../data/i18n';
 import { getDockItemActiveState, isDockLinkDisabled, resolveDockIcon, resolveDockLabel } from '../lib/dock';
 import { resolveLocalizedPath, switchLocalePath } from '../lib/i18n-routing';
 import { isPlainPrimaryClick, shouldEnhanceAnchorClick } from '../lib/navigation-click';
+import { getPageScroller, onPageScroll } from '../lib/page-scroller';
 import { isHashSectionHref, navigateToHashSection } from '../lib/section-nav';
 import { splitLatinText } from '../lib/text';
 import { useI18n } from '../composables/useI18n';
@@ -109,11 +110,7 @@ let dismissOnScrollCleanup: (() => void) | undefined;
 function setupDismissMenusOnScroll() {
     dismissOnScrollCleanup?.();
     dismissOnScrollCleanup = undefined;
-    const scroller = document.getElementById('pageScroller') ?? document.querySelector('.page-scroller');
-    if (!scroller) return;
-    const onScroll = () => dismissOpenMenus();
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    dismissOnScrollCleanup = () => scroller.removeEventListener('scroll', onScroll);
+    dismissOnScrollCleanup = onPageScroll(() => dismissOpenMenus());
 }
 
 onMounted(() => {
@@ -366,12 +363,7 @@ function getMode(display: { renderMode?: string }) {
 }
 
 function scrollCurrentPageToTop(): void {
-    const s = document.getElementById('pageScroller') ?? document.querySelector('.page-scroller');
-    if (s) {
-        s.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    getPageScroller().scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function handleLeftClick(e: MouseEvent) {

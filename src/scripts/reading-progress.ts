@@ -1,17 +1,13 @@
 /**
- * 文章阅读进度条 —— 监听 #pageScroller 滚动，按 .post-body 在视口中的位置
+ * 文章阅读进度条 —— 监听页面滚动，按 .post-body 在视口中的位置
  * 计算 0-1 进度，写入 .reading-progress__fill 的 transform。只在文章页生效
  * （.post-body 与 .reading-progress__fill 同时存在时才绑定）。
  * 监听 astro:page-load，view transitions 切页后重新绑定。
  */
 
-const FILL_SELECTOR = '.reading-progress__fill';
-const SCROLLER_SELECTOR = '#pageScroller, .page-scroller';
+import { getPageScroller, onPageScroll } from '../lib/page-scroller';
 
-function getScroller(): HTMLElement | null {
-    const el = document.querySelector<HTMLElement>(SCROLLER_SELECTOR);
-    return el instanceof HTMLElement ? el : null;
-}
+const FILL_SELECTOR = '.reading-progress__fill';
 
 function getPostBody(): HTMLElement | null {
     const el = document.querySelector<HTMLElement>('.post-body');
@@ -22,12 +18,11 @@ function getPostBody(): HTMLElement | null {
 // offsetParent）。start = body 顶部对齐视口顶部时的 scrollTop；end = body
 // 底部对齐视口底部（读完）时的 scrollTop。
 function computeProgress(scroller: HTMLElement, body: HTMLElement): number {
-    const sRect = scroller.getBoundingClientRect();
     const bRect = body.getBoundingClientRect();
-    const vh = sRect.height;
+    const vh = scroller.clientHeight;
     if (vh <= 0) return 0;
-    const start = bRect.top - sRect.top + scroller.scrollTop;
-    const end = bRect.bottom - sRect.top + scroller.scrollTop - vh;
+    const start = bRect.top + scroller.scrollTop;
+    const end = bRect.bottom + scroller.scrollTop - vh;
     if (end <= start) return 1;
     const p = (scroller.scrollTop - start) / (end - start);
     if (!Number.isFinite(p)) return 0;
@@ -37,7 +32,7 @@ function computeProgress(scroller: HTMLElement, body: HTMLElement): number {
 let fillEl: HTMLElement | null = null;
 let scrollerEl: HTMLElement | null = null;
 let bodyEl: HTMLElement | null = null;
-let scrollHandler: (() => void) | null = null;
+let stopListening: (() => void) | null = null;
 let resizeHandler: (() => void) | null = null;
 let frame: number | null = null;
 
@@ -58,13 +53,13 @@ function scheduleProgress() {
 }
 
 function teardown() {
-    if (scrollHandler && scrollerEl) scrollerEl.removeEventListener('scroll', scrollHandler);
+    stopListening?.();
     if (resizeHandler) window.removeEventListener('resize', resizeHandler);
     if (frame !== null) {
         cancelAnimationFrame(frame);
         frame = null;
     }
-    scrollHandler = null;
+    stopListening = null;
     resizeHandler = null;
     fillEl = null;
     scrollerEl = null;
@@ -74,12 +69,11 @@ function teardown() {
 function bind() {
     teardown();
     fillEl = document.querySelector<HTMLElement>(FILL_SELECTOR);
-    scrollerEl = getScroller();
+    scrollerEl = getPageScroller();
     bodyEl = getPostBody();
     if (!fillEl || !scrollerEl || !bodyEl) return;
-    scrollHandler = scheduleProgress;
     resizeHandler = scheduleProgress;
-    scrollerEl.addEventListener('scroll', scrollHandler, { passive: true });
+    stopListening = onPageScroll(scheduleProgress);
     window.addEventListener('resize', resizeHandler, { passive: true });
     // CSS already initializes the bar at scaleX(0). Avoid forcing layout for
     // the entire article during navigation; restored non-zero positions still

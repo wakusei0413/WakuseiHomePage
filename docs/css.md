@@ -23,7 +23,7 @@ reading-controls.css → 阅读设置浮钮与面板
 performance.css   → 轻量模式 html[data-perf='lite'] 的降级覆盖（必须最后加载）
 ```
 
-字体：Inter、Noto Sans SC、Noto Serif SC 由 `@fontsource*` 自托管（在最前面导入），不加载任何第三方字体源；网速差时的轻量模式改用系统字体。详见 [performance.md](./performance.md)。
+字体：Inter、Noto Sans SC、Noto Serif SC 由 `@fontsource*` 自托管（Inter 在最前面导入；Noto 的声明体积大，放在 `noto-fonts.css` 异步加载，不要并入主样式），不加载任何第三方字体源；网速差时的轻量模式改用系统字体。详见 [performance.md](./performance.md)。
 
 ---
 

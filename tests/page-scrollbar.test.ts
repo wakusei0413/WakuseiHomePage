@@ -5,6 +5,7 @@ import { MIN_THUMB_SIZE, computeThumb, scrollTopForThumbOffset } from '../src/li
 import { bindPageScrollbar, teardownPageScrollbar } from '../src/scripts/page-scrollbar';
 
 const baseLayout = readFileSync(join(process.cwd(), 'src', 'layouts', 'BaseLayout.astro'), 'utf8');
+const baseCss = readFileSync(join(process.cwd(), 'src', 'styles', 'base.css'), 'utf8');
 const transitionsCss = readFileSync(join(process.cwd(), 'src', 'styles', 'transitions.css'), 'utf8');
 
 describe('page scrollbar: geometry', () => {
@@ -43,7 +44,7 @@ describe('page scrollbar: lifecycle', () => {
     });
 
     it('injects one aria-hidden track per bind and removes it on teardown', () => {
-        document.body.innerHTML = '<div id="pageScroller" class="page-scroller"><div></div></div>';
+        document.body.innerHTML = '<div></div>';
         bindPageScrollbar();
         bindPageScrollbar();
         const tracks = document.querySelectorAll('.page-scrollbar');
@@ -51,11 +52,6 @@ describe('page scrollbar: lifecycle', () => {
         expect(tracks[0].getAttribute('aria-hidden')).toBe('true');
         expect(tracks[0].querySelector('.page-scrollbar__thumb')).not.toBeNull();
         teardownPageScrollbar();
-        expect(document.querySelector('.page-scrollbar')).toBeNull();
-    });
-
-    it('does nothing without a page scroller', () => {
-        bindPageScrollbar();
         expect(document.querySelector('.page-scrollbar')).toBeNull();
     });
 });
@@ -66,7 +62,7 @@ describe('page scrollbar: wiring', () => {
     });
 
     it('keeps the native scrollbar hidden and styles the overlay with tokens', () => {
-        expect(transitionsCss).toContain('scrollbar-width: none;');
+        expect(baseCss).toContain('scrollbar-width: none;');
         expect(transitionsCss).toContain('.page-scrollbar--disabled');
         expect(transitionsCss).toContain('color-mix(in srgb, var(--fg)');
         expect(transitionsCss).toContain('@media (prefers-reduced-motion: reduce)');

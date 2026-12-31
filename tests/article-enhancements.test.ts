@@ -3,6 +3,14 @@ import { enhanceCodeBlocks, teardownCodeBlocks } from '../src/scripts/copy-code'
 import { enhanceHeadingLinks, teardownHeadingLinks } from '../src/scripts/copy-heading-link';
 import { enhanceImageLightbox, teardownImageLightbox } from '../src/scripts/image-lightbox';
 
+// jsdom has <dialog> but not the modal methods.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.open = false;
+};
+
 function mockClipboard() {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true });
@@ -77,12 +85,14 @@ describe('deferred article enhancements', () => {
 
         firstImage.click();
         expect(document.querySelectorAll('.article-lightbox')).toHaveLength(1);
-        expect(document.querySelector<HTMLElement>('.article-lightbox')!.style.display).toBe('flex');
-        expect(document.body.style.overflow).toBe('hidden');
+        expect(document.querySelector<HTMLDialogElement>('.article-lightbox')!.open).toBe(true);
+        expect(document.documentElement.style.overflow).toBe('hidden');
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-        expect(document.body.style.overflow).toBe('');
+        expect(document.querySelector('.article-lightbox--visible')).toBeNull();
 
         teardownImageLightbox();
+        expect(document.querySelector<HTMLDialogElement>('.article-lightbox')!.open).toBe(false);
+        expect(document.documentElement.style.overflow).toBe('');
         document.body.innerHTML = '<article class="post-body"><img src="/two.jpg" alt="Two"></article>';
         const nextRoot = document.querySelector<HTMLElement>('.post-body')!;
         enhanceImageLightbox(nextRoot);
@@ -90,6 +100,24 @@ describe('deferred article enhancements', () => {
 
         expect(document.querySelectorAll('.article-lightbox')).toHaveLength(1);
         expect(document.querySelector<HTMLImageElement>('.article-lightbox__img')!.alt).toBe('Two');
+    });
+
+    it('opens from the keyboard and labels the dialog in the route locale', () => {
+        document.documentElement.dataset.uiLang = 'en';
+        document.body.innerHTML = '<article class="post-body"><img src="/one.jpg" alt="One"></article>';
+        const root = document.querySelector<HTMLElement>('.post-body')!;
+        enhanceImageLightbox(root);
+
+        const image = root.querySelector('img')!;
+        expect(image.tabIndex).toBe(0);
+        expect(image.getAttribute('role')).toBe('button');
+        expect(image.getAttribute('aria-label')).toBe('View larger image: One');
+        image.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+        const dialog = document.querySelector<HTMLDialogElement>('dialog.article-lightbox')!;
+        expect(dialog.open).toBe(true);
+        expect(dialog.getAttribute('aria-label')).toBe('Image preview');
+        delete document.documentElement.dataset.uiLang;
     });
 
     it('crossfades to the next image instead of hard cutting', async () => {

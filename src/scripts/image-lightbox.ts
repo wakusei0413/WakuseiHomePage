@@ -1,5 +1,10 @@
 /** 文章图片灯箱：由 article-runtime 在空闲阶段装饰。 */
 
+import type { Locale } from '../data/i18n';
+import { siteConfig } from '../data/site';
+import { translate } from '../lib/i18n';
+import { lockPageScroll } from '../lib/page-scroller';
+
 const CLOSE_ICON =
     '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" ' +
     'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
@@ -22,16 +27,16 @@ const WARM_TIMEOUT_MS = 1500;
 let activeRoot: HTMLElement | null = null;
 let listenerController: AbortController | null = null;
 let images: HTMLImageElement[] = [];
-let overlay: HTMLElement | null = null;
+let overlay: HTMLDialogElement | null = null;
 let overlayImg: HTMLImageElement | null = null;
+let closeBtn: HTMLButtonElement | null = null;
 let captionEl: HTMLElement | null = null;
 let prevBtn: HTMLButtonElement | null = null;
 let nextBtn: HTMLButtonElement | null = null;
 let currentIndex = 0;
 let closeTimer: number | null = null;
 let openFrame: number | null = null;
-let lockedBody: HTMLElement | null = null;
-let previousBodyOverflow = '';
+let releaseScrollLock: (() => void) | null = null;
 let swapToken = 0;
 
 /**
@@ -41,6 +46,12 @@ let swapToken = 0;
  */
 const warmed = new Map<string, Promise<void>>();
 const warmTimers = new Set<number>();
+
+/** Route locale, rendered by BaseLayout. `<html lang>` is the content language instead. */
+function label(key: string, params?: Record<string, string>): string {
+    const locale = document.documentElement.dataset.uiLang ?? siteConfig.i18n.defaultLocale;
+    return translate(locale as Locale, key, params);
+}
 
 function prefersReducedMotion(): boolean {
     return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -86,29 +97,26 @@ function warmImage(src: string): Promise<void> {
     return promise;
 }
 
-function ensureOverlay(): HTMLElement {
+function ensureOverlay(): HTMLDialogElement {
     if (overlay) {
         if (!overlay.isConnected) document.body.appendChild(overlay);
         return overlay;
     }
 
-    overlay = document.createElement('div');
+    overlay = document.createElement('dialog');
     overlay.className = 'article-lightbox';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-label', '图片预览');
     overlay.innerHTML =
-        '<button type="button" class="article-lightbox__close" aria-label="关闭"></button>' +
-        '<button type="button" class="article-lightbox__nav article-lightbox__nav--prev" aria-label="上一张"></button>' +
+        '<button type="button" class="article-lightbox__close"></button>' +
+        '<button type="button" class="article-lightbox__nav article-lightbox__nav--prev"></button>' +
         '<img class="article-lightbox__img" alt="" />' +
         '<p class="article-lightbox__caption"></p>' +
-        '<button type="button" class="article-lightbox__nav article-lightbox__nav--next" aria-label="下一张"></button>';
+        '<button type="button" class="article-lightbox__nav article-lightbox__nav--next"></button>';
 
     overlayImg = overlay.querySelector<HTMLImageElement>('.article-lightbox__img');
     captionEl = overlay.querySelector<HTMLParagraphElement>('.article-lightbox__caption');
     prevBtn = overlay.querySelector<HTMLButtonElement>('.article-lightbox__nav--prev');
     nextBtn = overlay.querySelector<HTMLButtonElement>('.article-lightbox__nav--next');
-    const closeBtn = overlay.querySelector<HTMLButtonElement>('.article-lightbox__close');
+    closeBtn = overlay.querySelector<HTMLButtonElement>('.article-lightbox__close');
 
     closeBtn!.innerHTML = CLOSE_ICON;
     prevBtn!.innerHTML = PREV_ICON;
@@ -134,15 +142,30 @@ function ensureOverlay(): HTMLElement {
         });
     }
 
+    // Close requests that are not an Escape keydown (e.g. Android back) still
+    // go through the fade-out.
+    overlay.addEventListener('cancel', (e) => {
+        e.preventDefault();
+        close();
+    });
+
     document.body.appendChild(overlay);
     return overlay;
 }
 
-function restoreBodyOverflow(): void {
-    if (!lockedBody) return;
-    lockedBody.style.overflow = previousBodyOverflow;
-    lockedBody = null;
-    previousBodyOverflow = '';
+/** The overlay outlives navigations, so its copy follows the current route locale. */
+function localizeOverlay(el: HTMLDialogElement): void {
+    el.setAttribute('aria-label', label('article.lightbox.title'));
+    closeBtn?.setAttribute('aria-label', label('article.lightbox.close'));
+    prevBtn?.setAttribute('aria-label', label('article.lightbox.prev'));
+    nextBtn?.setAttribute('aria-label', label('article.lightbox.next'));
+}
+
+/** Leaves the top layer; the browser hands focus back to the image that opened it. */
+function hideOverlay(): void {
+    if (overlay?.open) overlay.close();
+    releaseScrollLock?.();
+    releaseScrollLock = null;
 }
 
 /**
@@ -220,16 +243,13 @@ function open(index: number): void {
         closeTimer = null;
     }
     if (openFrame !== null) window.cancelAnimationFrame(openFrame);
-    el.style.display = 'flex';
-    if (!lockedBody) {
-        lockedBody = document.body;
-        previousBodyOverflow = lockedBody.style.overflow;
-    }
-    lockedBody.style.overflow = 'hidden';
+    localizeOverlay(el);
+    if (!el.open) el.showModal();
+    releaseScrollLock ??= lockPageScroll();
     showAt(index);
     openFrame = window.requestAnimationFrame(() => {
         openFrame = null;
-        if (el.style.display !== 'none') el.classList.add('article-lightbox--visible');
+        if (el.open) el.classList.add('article-lightbox--visible');
     });
 }
 
@@ -238,13 +258,12 @@ function close(): void {
         window.cancelAnimationFrame(openFrame);
         openFrame = null;
     }
-    restoreBodyOverflow();
-    if (!overlay) return;
+    if (!overlay?.open) return;
     overlay.classList.remove('article-lightbox--visible');
     if (closeTimer) window.clearTimeout(closeTimer);
     closeTimer = window.setTimeout(() => {
         closeTimer = null;
-        if (overlay) overlay.style.display = 'none';
+        hideOverlay();
     }, TRANSITION);
 }
 
@@ -267,10 +286,21 @@ function onRootClick(event: MouseEvent): void {
     open(index);
 }
 
+/** Images act as buttons: Enter and Space open the one that has focus. */
+function onRootKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const index = images.indexOf(event.target as HTMLImageElement);
+    if (index < 0) return;
+    event.preventDefault();
+    open(index);
+}
+
 function onKeydown(event: KeyboardEvent): void {
-    if (!overlay || overlay.style.display === 'none') return;
-    if (event.key === 'Escape') close();
-    else if (event.key === 'ArrowLeft') prev();
+    if (!overlay?.open) return;
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+    } else if (event.key === 'ArrowLeft') prev();
     else if (event.key === 'ArrowRight') next();
 }
 
@@ -293,14 +323,13 @@ export function teardownImageLightbox(): void {
         window.cancelAnimationFrame(openFrame);
         openFrame = null;
     }
-    restoreBodyOverflow();
+    hideOverlay();
     overlay?.classList.remove('article-lightbox--visible');
     overlayImg?.classList.remove('article-lightbox__img--swapping');
     // Drop the bitmap too: the overlay is reused across navigations, and a stale
     // `src` would both flash the previous article's image and make the next open
     // take the crossfade path instead of a clean first paint.
     overlayImg?.removeAttribute('src');
-    if (overlay) overlay.style.display = 'none';
 }
 
 export function enhanceImageLightbox(root: HTMLElement): void {
@@ -309,9 +338,19 @@ export function enhanceImageLightbox(root: HTMLElement): void {
     teardownImageLightbox();
     activeRoot = root;
     images = Array.from(root.querySelectorAll<HTMLImageElement>('img')).filter((image) => !image.closest('a'));
-    images.forEach((image) => image.classList.add('lightbox-eligible'));
+    images.forEach((image) => {
+        image.classList.add('lightbox-eligible');
+        image.tabIndex = 0;
+        image.setAttribute('role', 'button');
+        image.setAttribute('aria-haspopup', 'dialog');
+        image.setAttribute(
+            'aria-label',
+            image.alt ? label('article.lightbox.open', { alt: image.alt }) : label('article.lightbox.title')
+        );
+    });
 
     listenerController = new AbortController();
     root.addEventListener('click', onRootClick, { signal: listenerController.signal });
+    root.addEventListener('keydown', onRootKeydown, { signal: listenerController.signal });
     document.addEventListener('keydown', onKeydown, { signal: listenerController.signal });
 }

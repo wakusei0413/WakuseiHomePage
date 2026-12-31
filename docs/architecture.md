@@ -10,8 +10,15 @@
 
 ## 常驻 Shell (Persistent Shell)
 
-- `SiteShell` 与 `Footer` 通过 `#pageScroller` 容器上的 `transition:persist` 属性实现跨页面常驻，页面跳转时组件实例不销毁，壁纸与播放状态不中断。
+- `SiteShell` 与 `Footer` 通过 `#pageRoot` 容器内的 `transition:persist` 属性实现跨页面常驻，页面跳转时组件实例不销毁，壁纸与播放状态不中断。
 - Shell 模式为 **props 驱动**，不做脆弱的 URL 路径推断：由各页面向 `BaseLayout` 传递明确的 `shellMode` + `shellTitle`（`home` | `blog` | `article` | `error`）。
+
+## 页面滚动
+
+- 页面由**文档本身**滚动，不要再给根容器加 `overflow: auto/hidden`：`ClientRouter` 只保存和恢复 `window` 的滚动位置，键盘滚动也只作用于视口。需要裁掉横向溢出时用 `overflow-x: clip`。
+- 滚轮使用浏览器原生滚动，不要用脚本拦截 `wheel`。
+- 读写滚动位置、监听滚动、弹窗锁定背景滚动，统一走 `src/lib/page-scroller.ts`。
+- 改写地址栏时用 `history.replaceState(history.state, …)`；传 `null` 会让该条历史记录的前进/后退失效。
 
 ## Pinia 与 Vue 运行时单例保障
 

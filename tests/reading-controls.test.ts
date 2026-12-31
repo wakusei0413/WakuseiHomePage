@@ -158,8 +158,8 @@ describe('reading controls: wiring', () => {
 
     it('owns back-to-top inside the dock and cleans up its scroll listener', () => {
         expect(readingControlsComponent).toContain('scrollToTop');
-        expect(readingControlsComponent).toContain("addEventListener('scroll'");
-        expect(readingControlsComponent).toContain("removeEventListener('scroll'");
+        expect(readingControlsComponent).toContain('scrollCleanup = onPageScroll(');
+        expect(readingControlsComponent).toContain('scrollCleanup?.();');
         expect(readingControlsComponent).toContain('onUnmounted');
         // The whole dock (back-to-top + Aa) hides until the article starts.
         expect(readingControlsComponent).toContain('article-dock--hidden');

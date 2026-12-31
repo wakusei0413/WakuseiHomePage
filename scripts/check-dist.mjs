@@ -201,6 +201,13 @@ for (const file of clientScripts) {
 if (!files.some((file) => /inter.*\.woff2$/i.test(path.basename(file)))) {
     failures.push('Expected the self-hosted Inter woff2 in dist/_astro');
 }
+const layoutStyles = files.filter((file) => /^BaseLayout\..*\.css$/.test(path.basename(file)));
+if (layoutStyles.length === 0) failures.push('Expected a BaseLayout stylesheet in dist/_astro');
+for (const file of layoutStyles) {
+    if (/@font-face\s*\{[^}]*Noto/.test(readFileSync(file, 'utf8'))) {
+        failures.push(`Noto @font-face rules are back in the render-blocking stylesheet: ${relative(file)}`);
+    }
+}
 const headersFile = path.join(dist, '_headers');
 if (
     existsSync(headersFile) &&
