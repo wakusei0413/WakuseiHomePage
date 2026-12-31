@@ -9,6 +9,7 @@
 | 约束 | 做法 | 守护 |
 | --- | --- | --- |
 | 关键路径上没有第三方源 | 不使用 Google Fonts（大陆经常被阻断）。原来的 Inter、Noto Sans SC、Noto Serif SC 改由 `@fontsource*` 自托管，字形与切片方式和 Google 一致（每个字重约 100 个 unicode-range 切片，页面只下载实际用到的字所在的切片，`font-display: swap`），视觉效果不变 | `check:dist`：任何 HTML 出现 `fonts.googleapis.com` / `fonts.gstatic.com` 即失败 |
+| Noto 字体声明不阻塞首屏 | 约 700 条 `@font-face`（800KB+）单独放在 `src/styles/noto-fonts.css`，`BaseLayout` 以 `media="print"` + `onload` 异步加载；首帧先用系统字体，随后替换。禁用 JS 时保持系统字体 | `check:dist`：主样式里出现 Noto 声明即失败 |
 | 带哈希的构建产物永久缓存 | `public/_headers`：`/_astro/*` → `max-age=31536000, immutable`；`/res/*` 7 天；`search-index.json`、`github-contributions.json` 1 小时 + `stale-while-revalidate` | `check:dist` 校验 `/_astro/*` 规则 |
 | 浏览器不下载 zod | 配置校验放在 `src/data/validate-site-config.ts`，只由 `BaseLayout.astro`（服务端）导入；`src/data/site.ts` 不引用 schema | `check:dist`：任何客户端 chunk 含 `ZodError` 即失败 |
 | 每个岛屿共享的入口保持轻量 | `vue-virtual-scroller` 不在 `_app.ts` 全局注册；`SearchModal` 通过 `defineAsyncComponent` 在打开搜索时才加载，并自带滚动器及其 CSS | `check:dist`：`_app.*.js` 含 `DynamicScroller` 即失败 |
@@ -45,7 +46,6 @@
 | 跑马灯、状态点等无限动画；大面积多层光晕阴影；常驻 `will-change` | `performance.css`、`HeroWidgetMarquee.vue` |
 | 壁纸轮播、外部壁纸 API、Ken Burns 缩放（只显示本地默认图） | `WallpaperController`（`{ lite: true }`） |
 | 首屏滚动时的全屏 3D 下沉变换（只保留淡出） | `SiteShell.vue` `heroStyle` |
-| JS 惯性滚轮（改用浏览器原生滚动） | `src/scripts/inertial-scroll.ts` |
 
 新增重型视觉效果时，请同时在 `performance.css` 或对应组件里为轻量模式提供降级。
 

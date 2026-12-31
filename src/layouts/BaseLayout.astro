@@ -4,13 +4,8 @@
 // page only downloads the glyph slices it actually renders. Lite mode (poor
 // network) switches the font stacks to system fonts, so none of these load there.
 import '@fontsource-variable/inter';
-import '@fontsource/noto-sans-sc/400.css';
-import '@fontsource/noto-sans-sc/500.css';
-import '@fontsource/noto-sans-sc/600.css';
-import '@fontsource/noto-sans-sc/700.css';
-import '@fontsource/noto-serif-sc/400.css';
-import '@fontsource/noto-serif-sc/600.css';
-import '@fontsource/noto-serif-sc/700.css';
+// The Noto @font-face rules are heavy, so they load without blocking first paint.
+import notoFontsHref from '../styles/noto-fonts.css?url';
 import '../styles/base.css';
 import '../styles/layout.css';
 import '../styles/transitions.css';
@@ -285,6 +280,8 @@ const serializedBreadcrumbs = breadcrumbJsonLd ? serializeJsonLd(breadcrumbJsonL
         {serializedBlogPosting && <script is:inline type="application/ld+json" set:html={serializedBlogPosting} />}
         {serializedWebSite && <script is:inline type="application/ld+json" set:html={serializedWebSite} />}
         {serializedBreadcrumbs && <script is:inline type="application/ld+json" set:html={serializedBreadcrumbs} />}
+        {/* media="print" keeps the request non-blocking; text paints in the fallback font and swaps. */}
+        <link rel="stylesheet" href={notoFontsHref} media="print" onload="this.onload=null;this.media='all'" />
         <meta name="twitter:card" content={twitterCard} />
         <meta name="twitter:title" content={title} />
         <meta name="twitter:description" content={description} />
@@ -398,7 +395,7 @@ const serializedBreadcrumbs = breadcrumbJsonLd ? serializeJsonLd(breadcrumbJsonL
         <div id="navigationProgress" class="navigation-progress" aria-hidden="true">
             <div id="navigationProgressBar" class="navigation-progress__bar"></div>
         </div>
-        <div id="pageScroller" class="page-scroller">
+        <div id="pageRoot" class="page-root">
             <div transition:name="site-shell" transition:persist>
                 <SiteShell
                     client:idle
@@ -453,7 +450,6 @@ const serializedBreadcrumbs = breadcrumbJsonLd ? serializeJsonLd(breadcrumbJsonL
         </noscript>
         <script>
             import '../scripts/navigation-runtime';
-            import '../scripts/inertial-scroll';
             import '../scripts/page-scrollbar';
         </script>
     </body>

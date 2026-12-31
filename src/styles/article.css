@@ -263,7 +263,8 @@
 
 /* ===== 标题（衬线，品牌层级） ===== */
 .post-body :is(h1, h2, h3, h4, h5, h6) {
-    scroll-margin-top: var(--space-lg);
+    /* 为固定顶栏留位，与 src/lib/toc.ts 的 TOC_TOP_OFFSET 一致 */
+    scroll-margin-top: 96px;
     color: var(--fg);
 }
 
@@ -1471,17 +1472,44 @@
     cursor: zoom-in;
 }
 
+/* 全局焦点环是虚化的默认样式，图片上需要留出间隙才看得清 */
+.post-body img.lightbox-eligible:focus-visible {
+    outline: 3px solid var(--accent-blue);
+    outline-offset: 4px;
+}
+
 .article-lightbox {
+    /* 原生 <dialog>：清掉浏览器默认的边框、外边距与尺寸上限 */
     position: fixed;
     inset: 0;
     z-index: var(--z-lightbox, 10050);
-    display: none;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
     align-items: center;
     justify-content: center;
     padding: 24px;
     background: rgba(0, 0, 0, 0.9);
     opacity: 0;
     transition: opacity 0.22s var(--curve-fade);
+}
+
+.article-lightbox[open] {
+    display: flex;
+}
+
+/* 遮罩由元素自身的背景绘制，才能跟着淡入淡出 */
+.article-lightbox::backdrop {
+    background: transparent;
+}
+
+.article-lightbox__close:focus-visible,
+.article-lightbox__nav:focus-visible {
+    outline: 3px solid #ffffff;
+    outline-offset: 3px;
 }
 
 .article-lightbox--visible {

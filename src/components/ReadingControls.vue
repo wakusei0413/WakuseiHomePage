@@ -17,6 +17,7 @@ import {
     type ReadingSettings
 } from '../lib/reading-settings';
 import { isArticleStarted } from '../lib/article-scroll';
+import { getPageScroller, lockPageScroll, onPageScroll } from '../lib/page-scroller';
 
 const { t } = useI18n();
 
@@ -70,11 +71,6 @@ let scrollerEl: HTMLElement | null = null;
 let scrollFrame: number | null = null;
 let scrollCleanup: (() => void) | null = null;
 
-function getScroller(): HTMLElement | null {
-    const el = document.getElementById('pageScroller') ?? document.querySelector('.page-scroller');
-    return el instanceof HTMLElement ? el : null;
-}
-
 function updateDockVisibility(): void {
     if (!scrollerEl || scrollerEl.scrollTop <= 0) {
         dockVisible.value = false;
@@ -94,16 +90,10 @@ function scheduleDockVisibilityUpdate(): void {
 function attachScrollListener(): void {
     scrollCleanup?.();
     scrollCleanup = null;
-    scrollerEl = getScroller();
+    scrollerEl = getPageScroller();
     hasComments.value = getCommentsSection() !== null;
-    if (!scrollerEl) {
-        dockVisible.value = false;
-        return;
-    }
-    const handler = scheduleDockVisibilityUpdate;
-    scrollerEl.addEventListener('scroll', handler, { passive: true });
+    scrollCleanup = onPageScroll(scheduleDockVisibilityUpdate);
     updateDockVisibility();
-    scrollCleanup = () => scrollerEl?.removeEventListener('scroll', handler);
 }
 
 function getCommentsSection(): HTMLElement | null {
@@ -116,8 +106,7 @@ function scrollToComments(): void {
 }
 
 function scrollToTop(): void {
-    const scroller = scrollerEl ?? getScroller();
-    if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' });
+    getPageScroller().scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function notifyLayoutChange(): void {
@@ -170,13 +159,18 @@ function toggleFocus(): void {
 }
 
 // ===== 「Aa」模态框开关与关闭 =====
+let releaseScrollLock: (() => void) | null = null;
+
 function openSettings(): void {
     settingsOpen.value = true;
+    releaseScrollLock ??= lockPageScroll();
     nextTick(() => dialogRef.value?.focus());
 }
 
 function closeSettings(): void {
     settingsOpen.value = false;
+    releaseScrollLock?.();
+    releaseScrollLock = null;
 }
 
 function toggleSettings(): void {
@@ -203,6 +197,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    closeSettings();
     // Reading settings live on the article page only. Clear the root-level
     // overrides when navigating away so nothing leaks onto home/list pages.
     if (typeof document !== 'undefined') {

@@ -14,13 +14,21 @@ const baseCss = readFileSync('src/styles/base.css', 'utf8');
 const responsiveCss = readFileSync('src/styles/responsive.css', 'utf8');
 
 describe('persistent shell layout guardrails', () => {
-    it('keeps SiteShell, page content, and footer in one page scroller', () => {
-        expect(baseLayout).toContain('id="pageScroller"');
-        expect(baseLayout).toContain('class="page-scroller"');
+    it('keeps SiteShell, page content, and footer in one page root', () => {
+        expect(baseLayout).toContain('id="pageRoot"');
+        expect(baseLayout).toContain('class="page-root"');
         expect(baseLayout).toContain('id="pageTransitionSurface"');
         expect(baseLayout).toContain('transition:name="site-shell"');
         expect(baseLayout).toContain('transition:persist');
         expect(baseLayout).toContain('transition:name="site-footer"');
+    });
+
+    it('scrolls the document itself so restoration and keyboard scrolling work', () => {
+        // ClientRouter only restores the window position, and keys pressed with
+        // nothing focused only scroll the viewport.
+        expect(transitionsCss).toMatch(/\.page-root \{\s*overflow-x: clip;/);
+        expect(topbarCss).not.toMatch(/\nbody \{[^}]*overflow/);
+        expect(baseCss).not.toContain('scroll-behavior: smooth');
     });
 
     it('uses props-driven shellMode instead of pathname inference', () => {
@@ -35,13 +43,13 @@ describe('persistent shell layout guardrails', () => {
         expect(baseLayout).not.toContain('data-shell-page');
     });
 
-    it('orders shell, page content, and footer inside the page scroller', () => {
-        const scrollerIndex = baseLayout.indexOf('id="pageScroller"');
+    it('orders shell, page content, and footer inside the page root', () => {
+        const rootIndex = baseLayout.indexOf('id="pageRoot"');
         const surfaceIndex = baseLayout.indexOf('id="pageTransitionSurface"');
         const footerIndex = baseLayout.indexOf('transition:name="site-footer"');
 
-        expect(scrollerIndex).toBeGreaterThanOrEqual(0);
-        expect(surfaceIndex).toBeGreaterThan(scrollerIndex);
+        expect(rootIndex).toBeGreaterThanOrEqual(0);
+        expect(surfaceIndex).toBeGreaterThan(rootIndex);
         expect(footerIndex).toBeGreaterThan(surfaceIndex);
     });
 

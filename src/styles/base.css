@@ -206,8 +206,6 @@ html {
     -moz-osx-font-smoothing: grayscale;
     -ms-overflow-style: none;
     scrollbar-width: none;
-    height: 100%;
-    scroll-behavior: smooth;
     transition: none;
 }
 
@@ -232,7 +230,6 @@ body {
 /* 仅对 html/body 及左侧 Hero 面板隐藏滚动条，保留正文内容区（pre/table）的可滚动指示 */
 html,
 body,
-.page-scroller,
 .left-panel {
     -ms-overflow-style: none;
     scrollbar-width: none;

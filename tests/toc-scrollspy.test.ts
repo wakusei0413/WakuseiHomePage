@@ -24,11 +24,9 @@ describe('TOC scrollspy alignment (click highlight bug)', () => {
     let scroller: HTMLElement;
 
     beforeEach(() => {
-        document.body.innerHTML = '<div id="pageScroller"></div>';
-        scroller = document.getElementById('pageScroller') as HTMLElement;
-        // The scroller is pinned to the viewport top; its scrollTop is the page
-        // scroll position we drive through the stubbed scrollTo below.
-        scroller.getBoundingClientRect = (() => makeRect(0)) as () => DOMRect;
+        document.body.innerHTML = '';
+        // The page scrolls on the document; jsdom has no scrollTo, so stub it.
+        scroller = document.documentElement;
         scroller.scrollTo = ((opts: ScrollToOptions | number) => {
             const top = typeof opts === 'number' ? opts : (opts?.top ?? 0);
             scroller.scrollTop = top;
@@ -47,6 +45,11 @@ describe('TOC scrollspy alignment (click highlight bug)', () => {
         expect(tocComponent).toContain('rootMargin: `-${TOC_TOP_OFFSET}px 0px -55% 0px`');
     });
 
+    it('keeps the router state when it updates the hash', () => {
+        // ClientRouter ignores popstate for entries whose state is null.
+        expect(tocComponent).toContain('history.replaceState(history.state,');
+    });
+
     it('defers expensive TOC layout reads until the article is actually being read', () => {
         expect(tocComponent).toContain('if (bodyActive.value && !layoutMeasureCancel) scheduleLayoutMeasure();');
         expect(tocComponent).toContain(
@@ -63,7 +66,7 @@ describe('TOC scrollspy alignment (click highlight bug)', () => {
 
         scrollToHeading('section');
 
-        const absoluteTop = 600; // targetRect.top - scrollerRect.top + scrollTop
+        const absoluteTop = 600; // targetRect.top + scrollTop
         // After scrolling, the heading's viewport position is absoluteTop - scrollTop.
         // It must equal TOC_TOP_OFFSET so the heading sits inside the observer band
         // (previously it landed at 0px, above the band, so the *next* heading lit up).

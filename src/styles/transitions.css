@@ -3,17 +3,11 @@
     Sticky Hero + 文档流 Blog
     ======================================== */
 
-/* 页面滚动根容器 */
-.page-scroller {
-    height: 100vh;
-    overflow-y: auto;
-    overflow-x: hidden;
+/* 页面根容器。滚动由文档本身负责（浏览器才能恢复位置、响应键盘），
+   这里只裁掉横向溢出：必须用 clip，hidden 会生成新的滚动容器。 */
+.page-root {
+    overflow-x: clip;
     background: var(--bg, #fffef7);
-    scrollbar-width: none;
-}
-
-.page-scroller::-webkit-scrollbar {
-    display: none;
 }
 
 /* 叠加式滚动条（src/scripts/page-scrollbar.ts 注入）：不占布局宽度，

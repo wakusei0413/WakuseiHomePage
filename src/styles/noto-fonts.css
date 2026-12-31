@@ -1,0 +1,9 @@
+/* Noto 的约 700 条 @font-face 切片声明。体积大，必须单独成文件，由 BaseLayout 异步加载，
+   不要并入主样式：声明本身就会让首屏多等一秒左右。 */
+@import '@fontsource/noto-sans-sc/400.css';
+@import '@fontsource/noto-sans-sc/500.css';
+@import '@fontsource/noto-sans-sc/600.css';
+@import '@fontsource/noto-sans-sc/700.css';
+@import '@fontsource/noto-serif-sc/400.css';
+@import '@fontsource/noto-serif-sc/600.css';
+@import '@fontsource/noto-serif-sc/700.css';

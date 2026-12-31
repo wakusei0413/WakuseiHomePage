@@ -1,3 +1,5 @@
+import { getPageScroller } from './page-scroller';
+
 export interface TocItem {
     id: string;
     level: 2 | 3;
@@ -37,19 +39,17 @@ export function buildTocTree(headings: { id: string; level: 2 | 3; title: string
     return tree;
 }
 
-// Scrolls the custom page scroller so the heading with `id` sits at the top of
+// Scrolls the page so the heading with `id` sits at the top of
 // the active-detection band (TOC_TOP_OFFSET from the viewport top) rather than
 // flush against the very top. Landing flush at y=0 leaves the heading *above*
 // the IntersectionObserver band, so the next heading would be marked active
 // instead of the one the reader clicked. Interrupts any in-flight smooth scroll
 // first so rapid clicks do not queue up.
 export function scrollToHeading(id: string): void {
-    const scroller = document.getElementById('pageScroller') ?? document.querySelector('.page-scroller');
+    const scroller = getPageScroller();
     const target = document.getElementById(id);
-    if (!(scroller instanceof HTMLElement) || !target) return;
-    const scrollerRect = scroller.getBoundingClientRect();
-    const targetRect = target.getBoundingClientRect();
-    const offset = targetRect.top - scrollerRect.top + scroller.scrollTop - TOC_TOP_OFFSET;
+    if (!target) return;
+    const offset = target.getBoundingClientRect().top + scroller.scrollTop - TOC_TOP_OFFSET;
     scroller.scrollTo({ top: scroller.scrollTop });
     scroller.scrollTo({ top: Math.max(0, offset), behavior: 'smooth' });
 }

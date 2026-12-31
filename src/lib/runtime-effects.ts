@@ -1,3 +1,5 @@
+import { getPageScroller, onPageScroll } from './page-scroller';
+
 export function enableContentProtection(enabled: boolean) {
     if (!enabled) {
         return () => undefined;
@@ -101,7 +103,7 @@ export function initScrollAnimations(delay: number, offset: number) {
     return () => observer.disconnect();
 }
 
-export function initMobileStickyAvatar(container: HTMLElement, avatarBox: HTMLElement) {
+export function initMobileStickyAvatar(avatarBox: HTMLElement) {
     let isMobile = window.matchMedia('(max-width: 900px)').matches;
     let frame: number | null = null;
 
@@ -111,7 +113,7 @@ export function initMobileStickyAvatar(container: HTMLElement, avatarBox: HTMLEl
             return;
         }
 
-        if (container.scrollTop > 50) {
+        if (getPageScroller().scrollTop > 50) {
             avatarBox.classList.add('scrolled');
         } else {
             avatarBox.classList.remove('scrolled');
@@ -132,11 +134,11 @@ export function initMobileStickyAvatar(container: HTMLElement, avatarBox: HTMLEl
         }
     };
 
-    container.addEventListener('scroll', handleScroll);
+    const stopListening = onPageScroll(handleScroll);
     window.addEventListener('resize', handleResize);
 
     return () => {
-        container.removeEventListener('scroll', handleScroll);
+        stopListening();
         window.removeEventListener('resize', handleResize);
         if (frame !== null) {
             cancelAnimationFrame(frame);

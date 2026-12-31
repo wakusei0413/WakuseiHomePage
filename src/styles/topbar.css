@@ -13,8 +13,7 @@
 }
 
 body {
-    overflow: hidden;
-    height: 100vh;
+    min-height: 100vh;
     transition: none;
 }
 
@@ -388,6 +387,8 @@ html.is-entering .top-bar {
         bottom: 0;
         width: 72vw;
         max-width: 300px;
+        /* 在抽屉或遮罩上滑动时不要带动背后的页面 */
+        touch-action: none;
         z-index: calc(var(--z-dock, 10000) + 1);
         background: rgba(18, 18, 18, 0.9);
         backdrop-filter: blur(30px);
@@ -463,6 +464,7 @@ html.is-entering .top-bar {
     /* Overlay */
     .top-bar-sidebar-overlay {
         display: block;
+        touch-action: none;
         position: fixed;
         inset: 0;
         background: rgba(0, 0, 0, 0);

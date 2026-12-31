@@ -10,6 +10,7 @@ import { loadClientSearchIndex } from '../lib/search-index-client';
 import { resolveLocalizedPath } from '../lib/i18n-routing';
 import { useI18n } from '../composables/useI18n';
 import { useSearchStore } from '../stores/search';
+import { lockPageScroll } from '../lib/page-scroller';
 
 const { t, locale } = useI18n();
 const searchStore = useSearchStore();
@@ -24,6 +25,7 @@ const resultElements = ref<HTMLElement[]>([]);
 const scrollerRef = ref<InstanceType<typeof DynamicScroller> | null>(null);
 
 let previousActiveElement: HTMLElement | null = null;
+let releaseScrollLock: (() => void) | undefined;
 
 const trimmedQuery = computed(() => query.value.trim());
 const results = computed(() => searchPosts(entries.value, query.value));
@@ -173,12 +175,14 @@ function handleKeyDown(e: KeyboardEvent) {
 
 onMounted(() => {
     previousActiveElement = document.activeElement as HTMLElement | null;
+    releaseScrollLock = lockPageScroll();
     loadIndex();
     window.requestAnimationFrame(() => searchInput.value?.focus());
     document.addEventListener('keydown', handleKeyDown);
 });
 
 onUnmounted(() => {
+    releaseScrollLock?.();
     document.removeEventListener('keydown', handleKeyDown);
 });
 </script>

@@ -7,7 +7,8 @@ import { enableContentProtection, initMobileStickyAvatar, initScrollAnimations }
 import { WallpaperController } from '../lib/wallpaper-scroller';
 import { sampleGlassTints } from '../lib/wallpaper-glass';
 import { getPageShellStateFromDocument, subscribePageShellStateChange } from '../lib/page-shell-context';
-import { initHashSectionScrollOnLoad, navigateToHashSection } from '../lib/section-nav';
+import { getPageScroller, onPageScroll } from '../lib/page-scroller';
+import { navigateToHashSection } from '../lib/section-nav';
 import { splitLatinText } from '../lib/text';
 import { usePageShellStore } from '../stores/page-shell';
 import { useSearchStore } from '../stores/search';
@@ -199,11 +200,9 @@ function handleHeroAvatarActivate() {
 function attachScrollListener() {
     scrollCleanup?.();
     scrollCleanup = undefined;
-    const scroller = document.getElementById('pageScroller');
-    if (!scroller) return;
+    const scroller = getPageScroller();
     // Coalesce scroll progress updates to one store write per animation frame:
-    // scroll events can fire several times per frame (especially while the
-    // inertial-scroll rAF loop is driving scrollTop), and every store write
+    // scroll events can fire several times per frame, and every store write
     // re-evaluates the hero styles below. Batching them here keeps the scroll
     // path to a single style write per frame.
     let frame: number | undefined;
@@ -231,9 +230,9 @@ function attachScrollListener() {
         pendingScrollTop = currentScrollTop;
         if (frame === undefined) frame = requestAnimationFrame(flush);
     };
-    scroller.addEventListener('scroll', handleScroll, { passive: true });
+    const stopListening = onPageScroll(handleScroll);
     scrollCleanup = () => {
-        scroller.removeEventListener('scroll', handleScroll);
+        stopListening();
         if (frame !== undefined) cancelAnimationFrame(frame);
     };
 }
@@ -252,10 +251,9 @@ function reinitScrollAnimations() {
 function reinitStickyAvatar() {
     stickyAvatarCleanup?.();
     stickyAvatarCleanup = undefined;
-    const container = containerRef.value;
     const avatar = avatarRef.value;
-    if (container && avatar) {
-        stickyAvatarCleanup = initMobileStickyAvatar(document.getElementById('pageScroller') || container, avatar);
+    if (avatar) {
+        stickyAvatarCleanup = initMobileStickyAvatar(avatar);
     }
 }
 
@@ -275,6 +273,11 @@ function resyncShellStateAfterSwap() {
     const nextState = getPageShellStateFromDocument();
     pageShell.enterPage(nextState);
     pageShell.resetScrollProgress();
+    // Back/forward restores the old position; when it equals the current one no
+    // scroll event follows, so read it once the new page has been laid out.
+    requestAnimationFrame(() => {
+        pageShell.setScrollProgress(Math.min(getPageScroller().scrollTop / window.innerHeight, 1));
+    });
 }
 
 onMounted(() => {
@@ -287,13 +290,6 @@ onMounted(() => {
 
     reattachDomListeners();
     reinitScrollAnimations();
-
-    // Scroll to "/#posts" when the page is entered directly via a hash URL
-    // (bookmark/share/back-forward). No-op unless the URL is "/" with a hash.
-    initHashSectionScrollOnLoad();
-    const onHashSectionPageLoad = () => initHashSectionScrollOnLoad();
-    document.addEventListener('astro:page-load', onHashSectionPageLoad);
-    pageCleanups.push(() => document.removeEventListener('astro:page-load', onHashSectionPageLoad));
 
     if (siteConfig.contentProtection.preventCopyAndDrag) {
         pageCleanups.push(enableContentProtection(true));

@@ -1,13 +1,13 @@
 /**
- * 叠加式页面滚动条 —— #pageScroller 的原生滚动条被刻意隐藏（hero 用 100vw，
+ * 叠加式页面滚动条 —— 页面的原生滚动条被刻意隐藏（hero 用 100vw，
  * 原生滚动条会挤占宽度），这里在右缘画一条 position:fixed 的细滚动条：
  * 滚动/悬停时淡入、可拖动、点轨道跳转，静止后淡出。纯视觉增强（aria-hidden），
  * 键盘与读屏仍走原生滚动。触屏（pointer: coarse）不渲染。
  * 监听 astro:page-load，view transitions 切页后重新绑定。
  */
 import { computeThumb, scrollTopForThumbOffset } from '../lib/page-scrollbar';
+import { getPageScroller, onPageScroll } from '../lib/page-scroller';
 
-const SCROLLER_SELECTOR = '#pageScroller, .page-scroller';
 const IDLE_HIDE_DELAY = 1000;
 
 let track: HTMLElement | null = null;
@@ -122,9 +122,7 @@ export function teardownPageScrollbar() {
 export function bindPageScrollbar() {
     teardownPageScrollbar();
     if (window.matchMedia?.('(pointer: coarse)').matches) return;
-    const el = document.querySelector<HTMLElement>(SCROLLER_SELECTOR);
-    if (!(el instanceof HTMLElement)) return;
-    scroller = el;
+    scroller = getPageScroller();
     const bar = ensureElements();
 
     const listen = <K extends keyof HTMLElementEventMap>(
@@ -132,10 +130,10 @@ export function bindPageScrollbar() {
         type: K,
         handler: (event: HTMLElementEventMap[K]) => void
     ) => {
-        target.addEventListener(type, handler as EventListener, { passive: type === 'scroll' });
+        target.addEventListener(type, handler as EventListener);
         cleanups.push(() => target.removeEventListener(type, handler as EventListener));
     };
-    listen(el, 'scroll', onScroll);
+    cleanups.push(onPageScroll(onScroll));
     listen(window, 'resize', scheduleRender);
     listen(bar, 'pointerdown', onTrackPointerDown);
     listen(bar, 'pointermove', onTrackPointerMove);
@@ -146,8 +144,7 @@ export function bindPageScrollbar() {
     // 评论等异步内容撑高页面时重算滑块
     if (typeof ResizeObserver !== 'undefined') {
         resizeObserver = new ResizeObserver(scheduleRender);
-        resizeObserver.observe(el);
-        Array.from(el.children).forEach((child) => resizeObserver?.observe(child));
+        resizeObserver.observe(document.body);
     }
     scheduleRender();
 }

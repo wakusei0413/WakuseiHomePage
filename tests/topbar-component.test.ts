@@ -25,10 +25,10 @@ describe('TopBar unified navigation component', () => {
         expect(topbarComponent).toMatch(/rect\.bottom \+ 18/);
     });
 
-    it('dismisses open menus when the page scroller moves', () => {
+    it('dismisses open menus when the page scrolls', () => {
         expect(topbarComponent).toMatch(/function dismissOpenMenus\(\)/);
         expect(topbarComponent).toMatch(/setupDismissMenusOnScroll/);
-        expect(topbarComponent).toMatch(/addEventListener\('scroll', onScroll/);
+        expect(topbarComponent).toMatch(/onPageScroll\(\(\) => dismissOpenMenus\(\)\)/);
     });
 
     it('uses dock lib helpers for item rendering', () => {
@@ -90,9 +90,7 @@ describe('TopBar unified navigation component', () => {
 
     it('scrolls the active page scroller only for repeated same-route dock clicks', () => {
         expect(topbarComponent).toMatch(/function scrollCurrentPageToTop\(\)/);
-        expect(topbarComponent).toMatch(/document\.querySelector\('\.page-scroller'\)/);
-        expect(topbarComponent).toMatch(/s\.scrollTo\(\{ top: 0, behavior: 'smooth' \}\)/);
-        expect(topbarComponent).toMatch(/window\.scrollTo\(\{ top: 0, behavior: 'smooth' \}\)/);
+        expect(topbarComponent).toMatch(/getPageScroller\(\)\.scrollTo\(\{ top: 0, behavior: 'smooth' \}\)/);
         expect(topbarComponent).not.toMatch(/scrollCurrentPageToTop\(\)\.then/);
     });
 
